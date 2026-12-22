@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-RUB-SecEng
 
 """
-Cocotb KAT test for sign_top.
+Cocotb KAT test for the signing pipeline (sign).
 
 Tests the full signing pipeline against NIST Known Answer Test vectors
 from PQCsignKAT_*.rsp files. Reuses test_sign.sv as the DUT wrapper.

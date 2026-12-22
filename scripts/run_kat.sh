@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Stef Halmans, Niklas Höher
 # SPDX-License-Identifier: LicenseRef-RUB-SecEng
 # run_kat.sh - simulate sign_top against the NIST KAT files and report the
-# latency in clock cycles. Run inside the Nix shell (nix-shell).
+# latency in clock cycles. Needs the simulation tools (see README.md).
 #
 # Usage:
 #   scripts/run_kat.sh [options] [CONFIG ...]
@@ -55,8 +55,8 @@ done
 
 for tool in verilator cocotb-config python3; do
     if ! command -v "$tool" >/dev/null; then
-        echo "ERROR: $tool not found. Run this script inside the Nix shell:" >&2
-        echo "  nix-shell --run 'scripts/run_kat.sh $*'" >&2
+        echo "ERROR: $tool not found. Run this script in the Nix shell, or install" >&2
+        echo "the tools by hand (see README.md, Requirements)." >&2
         exit 1
     fi
 done

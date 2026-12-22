@@ -33,30 +33,40 @@ def config_order(cfg):
     return CONFIGS.index(cfg) if cfg in CONFIGS else len(CONFIGS)
 
 
-def main():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    log_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, 'results', 'kat')
-    logs = sorted(glob.glob(os.path.join(log_dir, '*.log')))
-    if not logs:
-        sys.exit(f'no *.log files in {log_dir}')
-
+def parse_logs(log_dir):
+    """Read all logs in log_dir. Returns {config: stats}, with the KAT entries
+    that ran, passed and failed, and per KAT entry the total cycles
+    ('cycles') and the cycles of each phase ('phases')."""
     stats = defaultdict(lambda: {'run': set(), 'pass': set(), 'fail': set(),
-                                 'cycles': [], 'phases': []})
-    for path in logs:
+                                 'cycles': {}, 'phases': {}})
+    for path in sorted(glob.glob(os.path.join(log_dir, '*.log'))):
         m = NAME_RE.match(os.path.basename(path))
         if not m:
             continue
-        cfg = f'sec{m.group(1)}_{m.group(2)}_hp{m.group(3)}'
-        s = stats[cfg]
+        s = stats[f'sec{m.group(1)}_{m.group(2)}_hp{m.group(3)}']
+        kat = None
         with open(path, errors='replace') as f:
-            text = f.read()
-        s['run'].update(int(k) for k in re.findall(r'KAT (\d+): seed=', text))
-        s['pass'].update(int(k) for k in re.findall(r'KAT (\d+): PASS', text))
-        s['fail'].update(int(k) for k in re.findall(r'KAT (\d+): FAIL', text))
-        s['cycles'] += [int(c) for c in re.findall(r'sign COMPLETED in (\d+) cycles', text)]
-        for line in re.findall(r'phase cycles: (.*)', text):
-            s['phases'].append({k: int(v) for k, v in re.findall(r'(\w+)=(\d+)', line)})
+            for line in f:
+                if m := re.search(r'KAT (\d+): seed=', line):
+                    kat = int(m.group(1))
+                    s['run'].add(kat)
+                elif m := re.search(r'KAT (\d+): (PASS|FAIL)', line):
+                    s[m.group(2).lower()].add(int(m.group(1)))
+                elif m := re.search(r'sign COMPLETED in (\d+) cycles', line):
+                    s['cycles'][kat] = int(m.group(1))
+                elif m := re.search(r'phase cycles: (.*)', line):
+                    s['phases'][kat] = {k: int(v) for k, v in
+                                        re.findall(r'(\w+)=(\d+)', m.group(1))}
+    return dict(stats)
 
+
+def main():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    log_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, 'results', 'kat')
+    if not glob.glob(os.path.join(log_dir, '*.log')):
+        sys.exit(f'no *.log files in {log_dir}')
+
+    stats = parse_logs(log_dir)
     if not stats:
         sys.exit(f'no logs named sec<L>_<fast|short>_hp<0|1>* in {log_dir}')
 
@@ -69,7 +79,7 @@ def main():
         s = stats[cfg]
         n_run, n_pass = len(s['run']), len(s['pass'] - s['fail'])
         all_ok &= n_run > 0 and n_pass == n_run
-        cyc = s['cycles']
+        cyc = list(s['cycles'].values())
         line = f'{cfg:<15} {n_pass:>4}/{n_run:<4} | '
         if cyc:
             line += (f'{min(cyc) / 1e6:>11.2f} {statistics.mean(cyc) / 1e6:>7.2f} '
@@ -84,7 +94,7 @@ def main():
     if with_phases:
         print('\nCycles per signing phase (mean over the simulated signatures)\n')
         for cfg in sorted(with_phases, key=config_order):
-            ph = stats[cfg]['phases']
+            ph = list(stats[cfg]['phases'].values())
             means = [statistics.mean(p.get(k, 0) for p in ph) for k, _ in PHASES]
             total = sum(means)
             print(f'{cfg} ({len(ph)} signature(s)):')

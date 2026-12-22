@@ -213,6 +213,14 @@ report_utilization -cells $sign_cell -hierarchical \
     -file "$OUTDIR/sign_top_utilization_hier_full.rpt"
 report_utilization -file "$OUTDIR/full_design_utilization.rpt"
 
+# Worst setup slack: the clock constraint is met if it is not negative.
+report_timing_summary -file "$OUTDIR/timing_summary.rpt"
+set wns ""
+set worst_path [get_timing_paths -max_paths 1 -nworst 1 -setup]
+if {[llength $worst_path] > 0} {
+    set wns [get_property SLACK $worst_path]
+}
+
 set fp [open "$OUTDIR/run_info.txt" w]
 puts $fp "vivado=[version -short]"
 puts $fp "part=$PART"
@@ -221,6 +229,7 @@ puts $fp "param_set=$PARAM_SET"
 puts $fp "half_poly=$HALF_POLY"
 puts $fp "mode=$MODE"
 puts $fp "period_ns=$PERIOD"
+puts $fp "wns_ns=$wns"
 puts $fp "defines=$defs"
 close $fp
 

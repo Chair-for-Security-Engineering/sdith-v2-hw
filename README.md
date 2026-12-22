@@ -6,7 +6,9 @@ SPDX-License-Identifier: LicenseRef-RUB-SecEng
 # Storing Less in-the-Head: SDitH-v2 Signing Hardware
 
 Artifact for the Asiacrypt 2026 paper *Storing Less in-the-Head: An
-Area-Efficient Hardware Architecture for SDitH-v2*.
+Area-Efficient Hardware Architecture for SDitH-v2*:
+[published version (Springer)](https://link.springer.com/chapter/10.1007/978-3-032-45186-6_13),
+[free version (ePrint 2026/938)](https://eprint.iacr.org/2026/938).
 
 It contains a SystemVerilog implementation of signing for SDitH-v2, the
 version of the SDitH signature scheme submitted to round 2 of the NIST
@@ -25,31 +27,68 @@ rtl/common/               AES/Rijndael, SHAKE/Keccak, GF multiplier, memories
 rtl/sign/                 signing pipeline
 rtl/sign/tb/              cocotb testbench and Makefile
 synth/                    Vivado flow
-scripts/                  KAT download, KAT test driver and KAT parser
+scripts/                  KAT download, KAT test driver, KAT parser and paper tables
+docs/                     block diagrams
 KAT/                      official SDitH-v2 KAT files (downloaded, see below)
-shell.nix                 simulation environment
+shell.nix                 simulation environment (Nix)
+requirements.txt          Python packages of the simulation
 LICENSES/                 licence texts (see Licence)
 ```
 
+## Architecture
+
+![Block diagram of sign_top](docs/architecture.svg)
+
 The top level is `rtl/sign/sign_top.sv`. It contains the signing pipeline,
-the two AES cores, the SHAKE core and the internal memories, and reads the
-key, message and signature from external memories. `rtl/sign/sign.sv`
+the two AES cores, the SHAKE core and the internal memories. The key, message
+and signature are in external memories. `rtl/sign/sign.sv`
 sequences the signing phases and shares the cores and memories between
 them. All sizes are derived from `rtl/sdith_params_pkg.sv`.
 
+The phases use the memories as follows (R = read, W = write). All phases use
+the AES and SHAKE cores.
+
+| Phase | FSM state in `sign.sv` | Tree cache | Scratchpad | Key | Message | Signature |
+|---|---|---|---|---|---|---|
+| 1 Tree-cache population | `S_DFS` | W | R/W | | | |
+| 2 BLC h_aux | `S_PHASE12` | R | R/W | | | R/W |
+| 3 BLC h_lines | `S_HLINES` | R | R/W | R | | R/W |
+| 4 PIOP prover | `S_PIOP` | R | R/W | R | R | R/W |
+| 5 Open random evaluation | `S_OPEN_RAND_EVAL` | | R/W | | | R/W |
+
+In phases 2 to 4, the tree cache is read by the leaf generation, which
+recomputes leaves from the stored tree nodes. Between phases 1 and 2, the state `S_WRITE_SALT` copies the salt into the
+signature memory.
+
+### Testbench
+
+![Block diagram of the KAT testbench](docs/testbench.svg)
+
 The testbench (`rtl/sign/tb/test_sign.sv` and `test_test_sign_kat.py`)
 loads the secret key and message of a KAT entry into the testbench
-memories, runs `sign_top` and compares the signature with the one in the
-KAT file. The random salt and seed that the reference implementation used
-for that signature are recomputed from the entry's seed with the random
+memories, runs the signing pipeline and compares the signature with the one
+in the KAT file. The random salt and seed that the reference implementation
+used for that signature are recomputed from the entry's seed with the random
 number generator of the NIST KAT generator (AES-256 CTR-DRBG, in
 `scripts/kat_to_vectors.py`).
 
+The device under test is `sign`. `test_sign.sv` connects it to the same
+cores and memories as `sign_top`, and adds ports to load and read the
+memories and to observe the current phase. One part differs: in the level 1
+short HP0 configuration, `sign_top` stores the scratchpad words that do not
+fit into one block RAM in an additional RAMB18, while the testbench uses
+registers for them.
+
 ## Requirements
 
-**Simulation:** [Nix](https://nixos.org/download/). `shell.nix` pins all
-tools (Verilator 5.044, Python 3.13, cocotb 2.0.1, pycryptodome 3.23, GCC
-15.2), so nothing else is needed. To use them, run
+The simulation tools can be installed with Nix or by hand. The Nix shell is
+the preferred and tested method. It does not require NixOS.
+
+**Option 1: Nix shell (preferred).** The
+[Nix package manager](https://nixos.org/download/) can be installed on any
+Linux distribution. `shell.nix` pins all tools
+(Verilator 5.044, Python 3.13, cocotb 2.0.1, pycryptodome 3.23, GCC 15.2).
+Run
 
 ```
 nix-shell
@@ -57,9 +96,30 @@ nix-shell
 
 in the artifact folder. The first call downloads the tools. It opens a
 shell in which they are available (the prompt starts with `[nix-shell:`);
-run the simulation commands below in this shell and leave it with `exit`.
-A single command can also be run directly, e.g.
-`nix-shell --run 'scripts/run_kat.sh sec1_fast_hp0'`.
+leave it with `exit`. A single command can also be run directly, e.g.
+`nix-shell --run 'scripts/run_kat.sh sec1_fast_hp0'`. If Nix has no `nixpkgs`
+channel, it prints an error about `bashInteractive` first; this is harmless,
+it then uses the installed bash.
+
+**Option 2: manual installation.** Use this if Nix is not an option. Needed
+are Verilator 5.044, Python 3 with the packages in `requirements.txt`, a C++
+compiler, GNU Make and zlib. The Verilator packages of many distributions are too old for cocotb 2.0, which
+needs version 5.036 or newer. On Ubuntu 24.04:
+
+```
+sudo apt-get install git ca-certificates curl unzip make g++ autoconf flex bison \
+    help2man perl libfl-dev zlib1g-dev python3 python3-dev python3-venv
+
+git clone --depth 1 --branch v5.044 https://github.com/verilator/verilator
+(cd verilator && autoconf && ./configure && make -j"$(nproc)" && sudo make install)
+
+python3 -m venv .venv
+source .venv/bin/activate          # repeat in every new shell
+pip install -r requirements.txt
+```
+
+Run all simulation commands below in the Nix shell or the activated Python
+environment.
 
 **KAT files:** the official KAT files are not included. Download them once
 with
@@ -81,6 +141,39 @@ supports the target FPGA (Artix-7 xc7a100tcsg324-3). Vivado is not part of
 the Nix environment.
 
 Tested on x86_64 Linux.
+
+## Reproducing the paper
+
+| Paper | Command | Needs |
+|---|---|---|
+| Table 4, area and frequency | `synth/run_synth.sh all` | Vivado |
+| Table 4, latency | `scripts/run_kat.sh all` | simulation tools |
+| Table 5a (area per submodule) | `synth/run_synth.sh sec1_fast_hp0 sec3_fast_hp0 sec5_fast_hp0` | Vivado |
+| Table 5b (latency per phase) | `scripts/run_kat.sh sec1_fast_hp0 sec3_fast_hp0 sec5_fast_hp0` | simulation tools |
+
+Then print the tables with
+
+```
+scripts/paper_tables.py
+```
+
+It collects all results that are available, prints them in the layout of the
+paper, and lists below each table the values that differ from the paper.
+Missing results are shown as `-`, so it can also be used after running only
+some configurations, or without Vivado. The delay is the latency divided by
+the frequency, so it needs both results.
+
+The tables use the latency of KAT entry 0, which is the entry that
+`run_kat.sh` simulates by default. The latencies in the paper were measured
+with a different input, so not all values are equal. The first three phases
+should match exactly and the PIOP prover almost exactly. The open random
+evaluation can take more than twice or only about half as many cycles as in
+the paper, because the number of proof-of-work attempts depends on the input.
+It is a small part of the signing time: in the configurations compared so far,
+the total latency differs from the paper by up to about 4 %.
+
+The commands are explained in the following sections. Add `--jobs N` to run N
+configurations in parallel.
 
 ## Configurations
 
@@ -111,8 +204,7 @@ CACHE_DEPTH=10`) or as environment variables for the scripts
 ## Simulation and KAT tests
 
 The simulation gives the correctness and latency results of the paper
-(Table *area-perf*, latency column, and Table *latency-breakdown*). Run
-inside `nix-shell`:
+(latency column of Table 4, and Table 5b):
 
 ```
 scripts/run_kat.sh sec1_fast_hp0          # first KAT entry of one configuration
@@ -123,7 +215,7 @@ scripts/run_kat.sh --start 10 --count 5 sec3_short_hp1   # KAT entries 10 to 14
 `--count all` simulates all 100 KAT entries. Logs go to `results/kat/`.
 The summary at the end shows per configuration how many KAT entries passed,
 the latency in Mcycles and the cycles spent in each signing phase. The
-latency differs between KAT entries, because the number of
+latency differs between KAT entries, mainly because the number of
 proof-of-work attempts in the last phase depends on the input.
 
 Simulation time for one KAT entry, measured on one CPU core:
@@ -146,9 +238,9 @@ waveform, `make clean` removes build output.
 
 ## Synthesis (Vivado)
 
-The synthesis gives the area results of the paper (Table *area-perf*, LUT
-to slices, and Table *area-breakdown*). Run it in a normal shell, outside
-the Nix shell. Vivado must be on `PATH`, or set `VIVADO` to its executable.
+The synthesis gives the area results of the paper (LUT to slices in Table 4,
+and Table 5a). Run it in a normal shell, outside the Nix shell. Vivado must
+be on `PATH`, or set `VIVADO` to its executable.
 
 ```
 source /tools/Xilinx/Vivado/2024.2/settings64.sh   # puts vivado on PATH (adjust to your install)
@@ -162,6 +254,12 @@ BRAM, DSP and estimated slices of `sign_top`, followed by the area per
 submodule. The flow places and routes the design with retiming, at the
 clock constraint used for the paper. The key, message and signature
 memories are not counted.
+
+The frequency in the paper is the highest one for which timing closure was
+reached in a search over several clock constraints. The flow does not repeat
+this search; it runs once at the constraint that was found, and
+`run_info.txt` in the results folder states the worst slack (`wns_ns`). The
+constraint is met if the slack is not negative.
 
 Options of `synth/run_synth.sh`:
 

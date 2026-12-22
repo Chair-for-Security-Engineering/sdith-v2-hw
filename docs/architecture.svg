@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Stef Halmans, Niklas Höher
+     SPDX-License-Identifier: LicenseRef-RUB-SecEng -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 690" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle">
+  <title>Architecture of sign_top</title>
+  <style>
+    rect { stroke-width: 1.5 }
+    .phase { fill: #dbe9f8; stroke: #2f6db0 } .sub { fill: #f3f8fd; stroke: #2f6db0; stroke-width: 1 }
+    .mux { fill: #ececec; stroke: #666 } .core { fill: #fde5cf; stroke: #c4691c }
+    .mem { fill: #dff0dc; stroke: #3d8b37 } .ext { fill: #efe3f6; stroke: #7d4a9e }
+    .box { fill: none; stroke: #222; stroke-width: 2 }
+    .b { font-weight: bold } .m { font-family: monospace; font-size: 11px; fill: #333 } .s { font-size: 11px; fill: #333 }
+    line, path { stroke: #444; stroke-width: 1.8; fill: none }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" style="fill:#444;stroke:none"/></marker>
+  </defs>
+  <rect width="1120" height="690" fill="#fff"/>
+
+  <!-- sign_top -->
+  <rect class="box" x="120" y="20" width="830" height="650" rx="8"/>
+  <text x="136" y="43" text-anchor="start" class="b" font-size="15">sign_top</text>
+  <!-- sign -->
+  <rect class="box" x="140" y="56" width="790" height="414" rx="6" stroke-dasharray="6 4"/>
+  <text x="154" y="78" text-anchor="start" class="b" font-size="14">sign</text>
+  <text x="194" y="78" text-anchor="start" class="s">(FSM, runs phases 1 to 5 in order)</text>
+
+  <!-- phases -->
+  <g>
+    <rect class="phase" x="155" y="95" width="130" height="172" rx="4"/>
+    <text x="220" y="117" class="b">1 Tree cache</text><text x="220" y="134" class="b">population</text>
+    <text x="220" y="158" class="s">traverses GGM trees,</text><text x="220" y="173" class="s">computes h_com</text>
+    <text x="220" y="205" class="s">runs in get_leaf</text>
+
+    <rect class="phase" x="305" y="95" width="130" height="172" rx="4"/>
+    <text x="370" y="117" class="b">2 BLC h_aux</text>
+    <text x="370" y="158" class="s">r_acc, aux, h_aux</text>
+    <text x="370" y="205" class="m">blc_commit_phase12</text>
+
+    <rect class="phase" x="455" y="95" width="130" height="172" rx="4"/>
+    <text x="520" y="117" class="b">3 BLC h_lines</text>
+    <text x="520" y="158" class="s">r_base, alpha, P0,</text><text x="520" y="173" class="s">dwit, h_lines</text>
+    <text x="520" y="205" class="m">blc_commit_hlines</text>
+
+    <rect class="phase" x="605" y="95" width="150" height="172" rx="4"/>
+    <text x="680" y="117" class="b">4 PIOP prover</text>
+    <text x="680" y="134" class="m">piop</text>
+    <rect class="sub" x="613" y="142" width="134" height="34" rx="3"/><text x="680" y="156" class="m">generate_pwit_chunk</text><text x="680" y="170" class="s">(HP0) / _half (HP1)</text>
+    <rect class="sub" x="613" y="180" width="134" height="22" rx="3"/><text x="680" y="195" class="m" style="font-size:10px">transpose_pwit (HP0)</text>
+    <rect class="sub" x="613" y="206" width="134" height="54" rx="3"/><text x="680" y="222" class="m">process_pwit</text>
+    <rect class="core" x="625" y="229" width="110" height="24" rx="3"/><text x="680" y="245" class="m">gf_mul_serial</text>
+
+    <rect class="phase" x="775" y="95" width="140" height="172" rx="4"/>
+    <text x="845" y="117" class="b">5 Open random</text><text x="845" y="134" class="b">evaluation</text>
+    <text x="845" y="152" class="m">blc_open_rand_eval</text>
+    <rect class="sub" x="783" y="162" width="124" height="22" rx="3"/><text x="845" y="177" class="m">estimate_topen</text>
+    <rect class="sub" x="783" y="190" width="124" height="22" rx="3"/><text x="845" y="205" class="m">insertion_sort</text>
+    <rect class="sub" x="783" y="218" width="124" height="38" rx="3"/><text x="845" y="233" class="m">full_ggm_tree_get_</text><text x="845" y="247" class="m">leaf_seed_commit</text>
+  </g>
+  <g marker-end="url(#a)">
+    <line x1="285" y1="225" x2="304" y2="225" marker-end="url(#a)"/><line x1="435" y1="225" x2="454" y2="225" marker-end="url(#a)"/>
+    <line x1="585" y1="225" x2="604" y2="225" marker-end="url(#a)"/><line x1="755" y1="225" x2="774" y2="225" marker-end="url(#a)"/>
+  </g>
+
+  <!-- shared helpers -->
+  <rect class="sub" x="155" y="300" width="250" height="62" rx="4"/>
+  <text x="280" y="321" class="b">Leaf generation</text><text x="280" y="337" class="m">get_leaf_combined</text><text x="280" y="353" class="s">is phase 1; serves leaves to phases 2 to 4</text>
+  <rect class="sub" x="445" y="300" width="230" height="62" rx="4"/>
+  <text x="560" y="321" class="b">r_base / r_acc generation</text><text x="560" y="337" class="m">gen_rbase, blc_racc_combined</text><text x="560" y="353" class="s">shared by phases 2 and 3</text>
+  <line x1="220" y1="268" x2="220" y2="299" marker-start="url(#a)" marker-end="url(#a)"/>
+  <line x1="445" y1="331" x2="406" y2="331" marker-start="url(#a)" marker-end="url(#a)"/>
+  <path d="M370,268 V282 H520 M520,268 V299" marker-end="url(#a)"/>
+  <path d="M400,362 V374 H715 V268" marker-start="url(#a)" marker-end="url(#a)"/>
+
+  <!-- mux -->
+  <rect class="mux" x="155" y="406" width="760" height="46" rx="4"/>
+  <text x="535" y="426" class="b">Resource multiplexers</text><text x="535" y="443" class="s">connect the active phase to the shared cores and memories</text>
+  <g>
+    <line x1="280" y1="363" x2="280" y2="405" marker-start="url(#a)" marker-end="url(#a)"/>
+    <line x1="560" y1="363" x2="560" y2="405" marker-start="url(#a)" marker-end="url(#a)"/>
+    <line x1="425" y1="268" x2="425" y2="405" marker-start="url(#a)" marker-end="url(#a)"/>
+    <path d="M575,268 V290 H690 V405" marker-start="url(#a)" marker-end="url(#a)"/>
+    <line x1="735" y1="268" x2="735" y2="405" marker-start="url(#a)" marker-end="url(#a)"/>
+    <line x1="845" y1="268" x2="845" y2="405" marker-start="url(#a)" marker-end="url(#a)"/>
+  </g>
+
+  <!-- resources -->
+  <g>
+    <rect class="core" x="150" y="535" width="170" height="80" rx="4"/><text x="235" y="558" class="b">2 x AES / Rijndael</text><text x="235" y="575" class="m">rijndael_encrypt</text><text x="235" y="593" class="s">L1: AES-128</text><text x="235" y="607" class="s">L3, L5: Rijndael-256</text>
+    <rect class="core" x="340" y="535" width="150" height="80" rx="4"/><text x="415" y="558" class="b">SHAKE</text><text x="415" y="575" class="m">shake_top</text><text x="415" y="593" class="s">L1: SHAKE128</text><text x="415" y="607" class="s">L3, L5: SHAKE256</text>
+    <rect class="mem" x="510" y="535" width="150" height="80" rx="4"/><text x="585" y="558" class="b">Tree cache</text><text x="585" y="575" class="m">md_cache</text><text x="585" y="593" class="s">64 bit, single port</text>
+    <rect class="mem" x="680" y="535" width="240" height="80" rx="4"/><text x="800" y="558" class="b">Scratchpad</text><text x="800" y="575" class="m">md_var (var_bram)</text><text x="800" y="593" class="s">dual port, 32 bit (L1 HP0) or 64 bit</text><text x="800" y="607" class="s">+ overflow RAMB18 (L1 short HP0 only)</text>
+    <line x1="235" y1="453" x2="235" y2="534" marker-start="url(#a)" marker-end="url(#a)"/>
+    <line x1="415" y1="453" x2="415" y2="534" marker-start="url(#a)" marker-end="url(#a)"/>
+    <line x1="585" y1="453" x2="585" y2="534" marker-start="url(#a)" marker-end="url(#a)"/>
+    <line x1="800" y1="453" x2="800" y2="534" marker-start="url(#a)" marker-end="url(#a)"/>
+  </g>
+
+  <!-- external -->
+  <g>
+    <text x="58" y="236" class="b">salt, seed,</text><text x="58" y="252" class="b">start</text>
+    <line x1="98" y1="243" x2="139" y2="243" marker-end="url(#a)"/>
+    <text x="58" y="292" class="b">done, h_lines</text><line x1="139" y1="288" x2="106" y2="288" marker-end="url(#a)"/>
+    <text x="1035" y="292" class="s">external memories</text>
+    <rect class="ext" x="985" y="305" width="100" height="44" rx="4"/><text x="1035" y="324" class="b">Key</text><text x="1035" y="340" class="s">read only</text>
+    <rect class="ext" x="985" y="367" width="100" height="44" rx="4"/><text x="1035" y="386" class="b">Message</text><text x="1035" y="402" class="s">read only</text>
+    <rect class="ext" x="985" y="429" width="100" height="44" rx="4"/><text x="1035" y="448" class="b">Signature</text><text x="1035" y="464" class="s">read / write</text>
+    <path d="M985,327 H966 V416 H916" marker-end="url(#a)"/>
+    <path d="M985,389 H974 V428 H916" marker-end="url(#a)"/>
+    <path d="M984,448 H916" marker-start="url(#a)" marker-end="url(#a)"/>
+  </g>
+  <g text-anchor="start" class="s">
+    <rect class="phase" x="150" y="636" width="16" height="14"/><text x="172" y="648">signing phase</text>
+    <rect class="core" x="290" y="636" width="16" height="14"/><text x="312" y="648">arithmetic / crypto core</text>
+    <rect class="mem" x="490" y="636" width="16" height="14"/><text x="512" y="648">internal memory</text>
+    <rect class="ext" x="650" y="636" width="16" height="14"/><text x="672" y="648">external memory</text>
+  </g>
+</svg>

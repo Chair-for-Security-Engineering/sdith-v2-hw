@@ -20,3 +20,7 @@ synth/results*/
 
 # KAT files, downloaded by scripts/get_kat.sh
 KAT/
+
+# Tools of the manual installation (README.md, "Requirements")
+.venv/
+/verilator/
